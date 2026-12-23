@@ -1,0 +1,333 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>World atlas trainer</title><style>:root{color-scheme:light dark;--text-primary:#1a1a1a;--text-secondary:#666;--text-danger:#a32d2d;--bg-neutral:#efefef;--bd:#c2c2c2;--bg:#fff}@media(prefers-color-scheme:dark){:root{--text-primary:#efefef;--text-secondary:#aaa;--text-danger:#f09595;--bg-neutral:#2c2c2c;--bd:#555;--bg:#191919}}body{font:16px/1.5 system-ui;margin:auto;padding:12px;max-width:760px;background:var(--bg);color:var(--text-primary)}button,select,input{font:inherit;min-height:40px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:inherit}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style><style id="sty">
+.r{display:flex;gap:8px;margin:8px 0;align-items:center}
+.r>*{flex:1;min-width:0}
+[hidden]{display:none!important}
+#map{width:100%;height:320px;display:block;border-radius:12px;touch-action:none}
+#q label{font-size:13px;color:var(--text-secondary)}
+#q select{width:100%}
+</style></head><body><div id="q">
+<h2 class="sr-only">World geography trainer with typing, map finding, no-border and mine modes</h2>
+<div class="r"><label for="mode">Mode<select id="mode"><option value="X">Explore and learn</option><option value="M">Find it</option><option value="B">No borders</option><option value="K">Mine mode</option><option value="N">Name countries</option><option value="C">Capitals</option><option value="F">Flags</option></select></label>
+<label for="area">Area<select id="area"><option value="W">World</option><option value="AF">Africa</option><option value="EU">Europe</option><option value="ME">Middle East</option><option value="AS">Asia</option><option value="NA">North America</option><option value="CB">Caribbean</option><option value="SA">South America</option><option value="OC">Oceania</option><option value="Z">My missed ones</option></select></label></div>
+<div class="r"><div id="ask" aria-live="polite" style="flex:3;font-weight:500;font-size:18px">Loading the map</div><div id="score" style="text-align:right;font-size:14px;color:var(--text-secondary)"></div></div>
+<div id="flag" style="font-size:64px;line-height:1.2;text-align:center" hidden=""></div>
+<canvas id="map" tabindex="0" role="img" aria-label="Zoomable world map. Arrow keys move, plus and minus zoom, Enter picks the centre."></canvas>
+<div class="r"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zr">Reset view</button></div>
+<div id="msg" aria-live="polite" style="font-size:14px;min-height:44px;color:var(--text-secondary)"></div>
+<div class="r" id="typ" hidden=""><input id="inp" style="flex:3" aria-label="Your answer" aria-describedby="msg" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button id="go">Check</button></div>
+<div class="r" id="help" hidden=""><button id="hint">Hint</button><button id="show">Show me</button></div>
+<div style="background:var(--bg-neutral);border-radius:12px;padding:12px 16px;min-height:72px"><div id="ft" style="font-weight:500">Fun facts appear here</div><div id="fb" style="font-size:14px;color:var(--text-secondary)"></div></div>
+<div class="r"><button id="reset">Restart</button><button id="copy">Copy game code</button></div>
+<textarea id="src" aria-label="Game code" style="width:100%;height:90px" readonly="" hidden=""></textarea>
+</div><script>
+const $=i=>document.getElementById(i);
+const ME=document.currentScript||[...document.scripts].find(s=>s.textContent.includes('ATLAS_TRAINER'));
+const PAGE='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>World atlas trainer</title><style>:root{color-scheme:light dark;--text-primary:#1a1a1a;--text-secondary:#666;--text-danger:#a32d2d;--bg-neutral:#efefef;--bd:#c2c2c2;--bg:#fff}@media(prefers-color-scheme:dark){:root{--text-primary:#efefef;--text-secondary:#aaa;--text-danger:#f09595;--bg-neutral:#2c2c2c;--bd:#555;--bg:#191919}}body{font:16px/1.5 system-ui;margin:auto;padding:12px;max-width:760px;background:var(--bg);color:var(--text-primary)}button,select,input{font:inherit;min-height:40px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:inherit}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style>'+$('sty').outerHTML+'</head><body>'+$('q').outerHTML+'<script>'+(ME?ME.textContent:'')+'<\/script></body></html>';
+const D={AF:`DZ|Algeria|Algiers|28,3|Africa's largest country by area.
+AO|Angola|Luanda|-12,18|Home to the rare giant sable antelope, a national symbol.
+BJ|Benin|Porto-Novo;Porto Novo|9.5,2.3|Widely seen as the birthplace of Vodun (voodoo).
+BW|Botswana|Gaborone|-22,24|Has more elephants than any other country.
+BF|Burkina Faso|Ouagadougou|12.5,-1.7|The name means roughly "land of upright people".
+BI|Burundi|Gitega|-3.4,29.9|Its royal drummers are on UNESCO's heritage list.
+CV|Cape Verde;Cabo Verde|Praia|15,-23.6|Morna, the music of Cesária Évora, comes from here.
+CM|Cameroon|Yaoundé|5,12|Nicknamed "Africa in miniature" for its varied landscapes.
+CF|Central African Republic;CAR;Central African Rep|Bangui|6.5,20.5|Forest elephants gather at its Dzanga Bai clearing.
+TD|Chad;Tchad|N'Djamena|15,19|Lake Chad has shrunk dramatically since the 1960s.
+KM|Comoros|Moroni|-11.9,43.4|A leading grower of ylang-ylang, used in perfume.
+CG|Republic of the Congo;Congo;Congo Brazzaville;Congo Republic|Brazzaville|-1,15|Its capital faces Kinshasa across the Congo River.
+CD|DR Congo;DRC;Democratic Republic of the Congo;Congo Kinshasa;Democratic Republic of Congo;Dem Rep Congo|Kinshasa|-3,23|The only country where wild bonobos live.
+CI|Ivory Coast;Côte d'Ivoire|Yamoussoukro|7.5,-5.5|The world's top cocoa producer.
+DJ|Djibouti|Djibouti;Djibouti City|11.7,42.6|Lake Assal is the lowest point in Africa.
+EG|Egypt|Cairo|27,30|The Great Pyramid was the tallest building for over 3,800 years.
+GQ|Equatorial Guinea;Eq Guinea|Ciudad de la Paz;Malabo;Oyala;Djibloho|1.6,10.4|The only African country with Spanish as an official language.
+ER|Eritrea|Asmara|15.5,38.8|Asmara is famed for its 1930s modernist buildings.
+SZ|Eswatini;Swaziland|Mbabane;Lobamba|-26.5,31.5|One of the world's few absolute monarchies.
+ET|Ethiopia|Addis Ababa|9,39.5|Its calendar has 13 months.
+GA|Gabon|Libreville|-.8,11.8|Forest covers well over 80% of the country.
+GM|Gambia;The Gambia|Banjul|13.4,-15.5|Mainland Africa's smallest country, hugging one river.
+GH|Ghana|Accra|8,-1|Home of kente cloth.
+GN|Guinea;Guinea Conakry|Conakry|10.8,-11|Holds the world's largest bauxite reserves.
+GW|Guinea-Bissau|Bissau|12,-15|Saltwater hippos live in its Bijagós islands.
+KE|Kenya|Nairobi|.5,38|Nairobi has a national park with lions at the city's edge.
+LS|Lesotho|Maseru|-29.5,28.3|The only country entirely above 1,000 m.
+LR|Liberia|Monrovia|6.5,-9.5|Its capital is named after US president James Monroe.
+LY|Libya|Tripoli|27,17|Its flag was plain green from 1977 to 2011.
+MG|Madagascar|Antananarivo|-19,46.7|Lemurs live in the wild only here.
+MW|Malawi|Lilongwe|-13,34|Lake Malawi has more fish species than any other lake.
+ML|Mali|Bamako|17,-3|Djenné's Great Mosque is the largest mud-brick building.
+MR|Mauritania|Nouakchott|20,-10.5|Its iron-ore trains can stretch over 2 km.
+MU|Mauritius|Port Louis|-20.3,57.5|The only home of the extinct dodo.
+MA|Morocco|Rabat|32,-6|Fez has one of the oldest universities still running.
+MZ|Mozambique|Maputo|-17,36|The only national flag showing a modern assault rifle.
+NA|Namibia|Windhoek|-22,17|The Namib is often called the world's oldest desert.
+NE|Niger|Niamey|17,9|Agadez has a towering mud-brick minaret from the 1500s.
+NG|Nigeria|Abuja|9.5,8|Africa's most populous country.
+RW|Rwanda|Kigali|-1.9,29.9|Banned plastic bags back in 2008.
+ST|Sao Tome and Principe;Sao Tome|São Tomé|.5,6.7|Once the world's largest cocoa producer.
+SN|Senegal|Dakar|14.6,-14.5|Contains mainland Africa's westernmost point.
+SC|Seychelles|Victoria|-4.7,55.4|Grows the coco de mer, the world's largest seed.
+SL|Sierra Leone|Freetown|8.5,-12|The name means "lion mountains".
+SO|Somalia;Somaliland|Mogadishu|4,46|Has mainland Africa's longest coastline.
+ZA|South Africa;RSA|Pretoria;Cape Town;Bloemfontein|-30,23|Has three capitals, and any of them counts.
+SS|South Sudan;S Sudan|Juba|7.5,30|Became independent in 2011.
+SD|Sudan|Khartoum|16,30|Has more ancient pyramids than Egypt.
+TZ|Tanzania|Dodoma|-6.5,35|Kilimanjaro is Africa's highest mountain.
+TG|Togo|Lomé|8,1|Lomé sits right on the border with Ghana.
+TN|Tunisia|Tunis|34.5,9.5|Star Wars desert scenes were filmed here.
+UG|Uganda|Kampala|1.5,32.5|Home to about half the world's mountain gorillas.
+ZM|Zambia|Lusaka|-14,27|Shares Victoria Falls with Zimbabwe.
+ZW|Zimbabwe|Harare|-19,29.5|Has 16 official languages.`,
+EU:`AL|Albania|Tirana|41,20|Dotted with huge numbers of Cold War bunkers.
+AD|Andorra|Andorra la Vella|42.5,1.5|Its co-princes are France's president and a Spanish bishop.
+AT|Austria|Vienna;Wien|47.4,14|Vienna's Tiergarten Schönbrunn is the oldest zoo still open.
+BY|Belarus|Minsk|53.5,28|Shares the primeval Białowieża Forest with Poland.
+BE|Belgium|Brussels|50.7,4.6|The saxophone was invented by a Belgian, Adolphe Sax.
+BA|Bosnia and Herzegovina;Bosnia;Bosnia and Herz|Sarajevo|44.2,17.8|Sarajevo hosted the 1984 Winter Olympics.
+BG|Bulgaria|Sofia|42.7,25.3|A major producer of rose oil.
+HR|Croatia|Zagreb|45.5,16|The necktie traces back to Croatian soldiers.
+CY|Cyprus;N Cyprus|Nicosia|35,33.2|Its flag shows a map of the island.
+CZ|Czechia;Czech Republic|Prague|49.8,15.5|Drinks more beer per person than any other country.
+DK|Denmark|Copenhagen|56,9.3|Has the oldest national flag still in use.
+EE|Estonia|Tallinn|58.8,25.8|First to hold a nationwide election with online voting.
+FI|Finland|Helsinki|63,26|Has millions of saunas for about 5.6 million people.
+FR|France|Paris|46.7,2.5|Spans 12 time zones, counting overseas territories.
+DE|Germany|Berlin|51,10.3|Bakes hundreds of kinds of bread.
+GR|Greece|Athens|39.3,22|Has thousands of islands, but only about 200 are inhabited.
+HU|Hungary|Budapest|47.2,19.3|Birthplace of the Rubik's Cube.
+IS|Iceland|Reykjavik|65,-18.5|Its parliament dates back to the year 930.
+IE|Ireland;Republic of Ireland|Dublin|53.2,-8|Halloween grew from the Celtic festival of Samhain.
+IT|Italy|Rome|43,12|Shares the lead for most UNESCO World Heritage Sites.
+XK|Kosovo|Pristina;Prishtina|42.6,20.9|Declared independence in 2008; recognition is still split.
+LV|Latvia|Riga|56.9,25|Riga is packed with Art Nouveau buildings.
+LI|Liechtenstein|Vaduz|47.15,9.55|Surrounded entirely by landlocked countries.
+LT|Lithuania|Vilnius|55.2,23.8|Its language is among the most ancient in form in Europe.
+LU|Luxembourg|Luxembourg;Luxembourg City|49.7,6.1|All public transport has been free since 2020.
+MT|Malta|Valletta|35.9,14.4|Its temples are older than the pyramids of Giza.
+MD|Moldova|Chisinau;Kishinev|47.2,28.6|Has vast underground wine cellars with their own streets.
+MC|Monaco|Monaco;Monte Carlo;Monaco City|43.7,7.4|Smaller than New York's Central Park.
+ME|Montenegro|Podgorica|42.8,19.2|The name means "black mountain".
+NL|Netherlands;Holland|Amsterdam;The Hague|52.3,5.6|About a quarter of its land lies below sea level.
+MK|North Macedonia;Macedonia|Skopje|41.6,21.8|Lake Ohrid is among Europe's oldest lakes.
+NO|Norway|Oslo|61,9|Knighted a penguin, Sir Nils Olav.
+PL|Poland|Warsaw|52,19.5|Birthplace of Marie Curie, winner of two Nobel Prizes.
+PT|Portugal|Lisbon|39.6,-8|Produces about half the world's cork.
+RO|Romania|Bucharest|45.8,25|Its Palace of Parliament is the world's heaviest building.
+RU|Russia;Russian Federation|Moscow|60,60|Lake Baikal is the world's deepest lake.
+SM|San Marino|San Marino;City of San Marino|43.9,12.4|Claims to be the world's oldest republic.
+RS|Serbia|Belgrade|44,21|Birthplace of tennis star Novak Djokovic.
+SK|Slovakia|Bratislava|48.7,19.7|Its capital borders two other countries.
+SI|Slovenia|Ljubljana|46.1,14.7|Its name contains "love".
+ES|Spain|Madrid|40,-4|Its national anthem has no official words.
+SE|Sweden|Stockholm|62,15.5|Has more islands than any other country.
+CH|Switzerland|Bern;Berne|46.7,8|One of only two countries with a square flag.
+UA|Ukraine|Kyiv;Kiev|49,32|The largest country entirely within Europe.
+GB|United Kingdom;UK;Great Britain;Britain|London|53,-1.5|Its stamps don't print the country's name.
+VA|Vatican City;Vatican;Holy See|Vatican City;Vatican|41.9,12.45|The world's smallest country.`,
+ME:`TR|Turkey;Türkiye|Ankara|39,35|Istanbul spans two continents.
+GE|Georgia|Tbilisi|42.1,43.5|Has made wine for about 8,000 years.
+AM|Armenia|Yerevan|40.2,44.8|First state to adopt Christianity as its religion.
+AZ|Azerbaijan|Baku|40.4,48|Has hundreds of mud volcanoes.
+SY|Syria|Damascus|35,38.5|Damascus is among the oldest continuously inhabited cities.
+LB|Lebanon|Beirut|34,35.9|A cedar tree stands at the centre of its flag.
+IL|Israel|Jerusalem;Tel Aviv|30.8,34.7|Borders the Dead Sea. Jerusalem's status is internationally disputed.
+PS|Palestine;State of Palestine|Ramallah;East Jerusalem;Jerusalem|32,35.2|Jericho is among the world's oldest towns. East Jerusalem is its claimed capital.
+JO|Jordan|Amman|31,36.8|Petra's temples are carved into rose-coloured cliffs.
+IQ|Iraq|Baghdad|33,43.5|Ancient Mesopotamia gave the world early writing.
+IR|Iran|Tehran|32.5,54|Grows most of the world's saffron.
+KW|Kuwait|Kuwait City;Kuwait|29.3,47.6|The Kuwaiti dinar is the highest-valued currency unit.
+SA|Saudi Arabia;KSA|Riyadh|24,44.5|The largest country without a permanent river.
+BH|Bahrain|Manama|26.1,50.5|Made up of more than 30 islands.
+QA|Qatar|Doha|25.2,51.2|First Middle Eastern host of the men's World Cup.
+AE|United Arab Emirates;UAE;Emirates|Abu Dhabi|23.8,54.2|The Burj Khalifa is over 828 m tall.
+OM|Oman|Muscat|21,57|Famous for frankincense since ancient times.
+YE|Yemen|Sanaa;Aden|15.5,47.5|Socotra island grows umbrella-shaped dragon's blood trees.`,
+AS:`AF|Afghanistan|Kabul|34,66|A historic source of lapis lazuli for millennia.
+PK|Pakistan|Islamabad|30,69.5|Home to K2, the world's second-highest mountain.
+IN|India|New Delhi;Delhi|22,79|Chess traces back to the Indian game chaturanga.
+NP|Nepal|Kathmandu|28.2,84|The only national flag that isn't a rectangle or square.
+BT|Bhutan|Thimphu|27.5,90.5|Tracks Gross National Happiness.
+BD|Bangladesh|Dhaka|24,90|Shares the Sundarbans, the largest mangrove forest.
+LK|Sri Lanka|Sri Jayawardenepura Kotte;Kotte;Colombo;Sri Jayewardenepura Kotte|7.5,80.8|Elected the world's first woman prime minister in 1960.
+MV|Maldives|Malé|3.5,73.3|The lowest-lying country on Earth.
+KZ|Kazakhstan|Astana|48,67|The world's largest landlocked country.
+UZ|Uzbekistan|Tashkent|41.5,63.5|Landlocked, and so is every one of its neighbours.
+TM|Turkmenistan|Ashgabat|38.8,59|A gas crater nicknamed the "Door to Hell" has burned for decades.
+KG|Kyrgyzstan|Bishkek|41.5,74.8|The Epic of Manas is among the longest poems ever.
+TJ|Tajikistan|Dushanbe|38.7,71|More than 90% of it is mountains.
+CN|China|Beijing;Peking|35,104|Uses a single time zone nationwide.
+MN|Mongolia|Ulaanbaatar;Ulan Bator|46.8,103|The most sparsely populated sovereign country.
+KP|North Korea;DPRK|Pyongyang|40,127|Its Rungrado stadium is among the world's largest.
+KR|South Korea;Republic of Korea|Seoul|36.3,128|Its alphabet, Hangul, has its own public holiday.
+JP|Japan|Tokyo|36,138|Has the world's oldest continuing hereditary monarchy.
+TW|Taiwan|Taipei|23.7,121|Bubble tea was invented here. Its political status is disputed.
+MM|Myanmar;Burma|Naypyidaw;Nay Pyi Taw|21,96|Bagan has more than 2,000 ancient temples.
+TH|Thailand|Bangkok|15.5,101|Never colonised by a European power.
+LA|Laos|Vientiane|19,103|Southeast Asia's only landlocked country.
+KH|Cambodia|Phnom Penh|12.7,105|Angkor Wat appears on its flag.
+VN|Vietnam;Viet Nam|Hanoi|15,108|Son Doong is the world's largest known cave passage.
+MY|Malaysia|Kuala Lumpur;KL;Putrajaya|4,102|Its kings rotate every five years.
+SG|Singapore|Singapore|1.35,103.85|Made up of more than 60 islands.
+ID|Indonesia|Jakarta|-2,114|The world's largest archipelago nation.
+BN|Brunei|Bandar Seri Begawan|4.6,114.7|Its sultan's palace has over 1,700 rooms.
+PH|Philippines|Manila|13,122|Its flag is flown upside down in wartime.
+TL|Timor-Leste;East Timor|Dili|-8.8,125.8|Asia's youngest country, independent since 2002.`,
+NA:`CA|Canada|Ottawa|55,-105|Has the world's longest coastline.
+US|United States;USA;US;America;United States of America|Washington, D.C.;Washington;Washington DC|40,-98|Yellowstone was the world's first national park.
+MX|Mexico|Mexico City|24,-102|Mexico City is built on a former lake.
+GT|Guatemala|Guatemala City|15.6,-90.4|Its currency is named after a bird, the quetzal.
+BZ|Belize|Belmopan|17.2,-88.7|Home to the giant Great Blue Hole.
+SV|El Salvador|San Salvador|13.7,-88.9|The smallest country in mainland America.
+HN|Honduras|Tegucigalpa|14.8,-86.7|Copán has the longest known Maya hieroglyphic text.
+NI|Nicaragua|Managua|12.8,-85.2|Its largest lake holds an island with two volcanoes.
+CR|Costa Rica|San José|10,-84.1|Abolished its army in 1948.
+PA|Panama|Panama City|8.6,-80.3|You can see the sun rise over the Pacific here.`,
+CB:`CU|Cuba|Havana|21.8,-79|Home of the bee hummingbird, the smallest bird.
+JM|Jamaica|Kingston|18.1,-77.3|No red, white or blue on its flag.
+HT|Haiti|Port-au-Prince|19,-72.6|Born from a successful slave revolt in 1804.
+DO|Dominican Republic;Dominican Rep|Santo Domingo|18.8,-70.3|The only national flag showing a Bible.
+BS|Bahamas;The Bahamas|Nassau|24.5,-77|Famous for its swimming pigs.
+KN|Saint Kitts and Nevis;St Kitts|Basseterre|17.3,-62.8|The smallest country in the Americas.
+AG|Antigua and Barbuda;Antigua;Antigua and Barb|Saint John's|17.1,-61.7|Antigua is said to have 365 beaches.
+DM|Dominica|Roseau|15.4,-61.3|One of few flags with purple, on its sisserou parrot.
+LC|Saint Lucia|Castries|13.9,-61|The only country named after a historical woman, by most accounts.
+VC|Saint Vincent and the Grenadines;St Vincent;St Vin and Gren|Kingstown|13.2,-61.2|Pirates of the Caribbean was filmed here.
+BB|Barbados|Bridgetown|13.2,-59.5|Birthplace of Rihanna, and of rum by many accounts.
+GD|Grenada|Saint George's|12.1,-61.7|The "Island of Spice" has nutmeg on its flag.
+TT|Trinidad and Tobago;Trinidad|Port of Spain|10.4,-61.3|Birthplace of the steelpan.`,
+SA:`CO|Colombia|Bogotá|4,-73|Has more bird species than any other country.
+VE|Venezuela|Caracas|7.5,-66|Angel Falls is the tallest waterfall.
+GY|Guyana|Georgetown|5,-59|South America's only country with English as its official language.
+SR|Suriname|Paramaribo|4,-56|South America's smallest country; its official language is Dutch.
+EC|Ecuador|Quito|-1.5,-78.5|Named after the equator.
+PE|Peru|Lima|-9.5,-75|Grows thousands of potato varieties.
+BR|Brazil|Brasília|-10,-53|Has won five men's football World Cups.
+BO|Bolivia|Sucre;La Paz|-17,-65|Has the world's largest salt flat.
+PY|Paraguay|Asunción|-23,-58|Its flag has a different emblem on each side.
+CL|Chile|Santiago|-32,-71|Its Atacama is the driest non-polar desert.
+AR|Argentina|Buenos Aires|-35,-65|Birthplace of the tango, along with Uruguay.
+UY|Uruguay|Montevideo|-33,-56|Hosted and won the first World Cup in 1930.`,
+OC:`AU|Australia|Canberra|-25,134|Lost a "war" against emus in 1932.
+NZ|New Zealand;Aotearoa|Wellington|-42,173|First self-governing country where women could vote.
+PG|Papua New Guinea;PNG|Port Moresby|-6.5,144|Has over 800 languages.
+SB|Solomon Islands;Solomon Is|Honiara|-9,160|Many islanders have naturally blond hair.
+VU|Vanuatu|Port Vila|-16,167|Has an underwater post office.
+FJ|Fiji|Suva|-17.8,178|Won its first Olympic gold in rugby sevens in 2016.
+WS|Samoa|Apia|-13.7,187.8|Skipped 30 December 2011 to change time zones.
+TO|Tonga|Nuku'alofa|-21.2,184.8|The Pacific's only remaining Polynesian kingdom.
+TV|Tuvalu|Funafuti|-8.5,179.2|Earns money from its .tv web domain.
+KI|Kiribati|Tarawa;South Tarawa|1.4,173|The only country in all four hemispheres.
+NR|Nauru|Yaren|-.5,167|The smallest island nation, with no official capital.
+PW|Palau|Ngerulmud;Melekeok|7.4,134.5|Has a lake full of nearly harmless golden jellyfish.
+FM|Micronesia;Federated States of Micronesia|Palikir|6.9,158|Yap island used giant stone discs as money.
+MH|Marshall Islands;Marshall Is|Majuro|7.1,171.2|Sailors once navigated with charts made of sticks.`};
+const R=Math.PI/180,Y=a=>-1.25*Math.log(Math.tan(Math.PI/4+.4*a*R))/R;
+const V={W:[-169,191,-56,80],AF:[-26,60,-36,38],EU:[-25,45,34,71],ME:[25,63,11,44],AS:[58,146,-11,54],NA:[-128,-60,6,62],CB:[-86,-58,9,27],SA:[-83,-33,-56,13],OC:[112,190,-48,18]};
+const ISL='CV KM MU ST SC MT BH MV SG'.split(' ');
+const N=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/\bsaint\b/g,'st').replace(/^\s*the /,'').replace(/[^a-z]/g,'');
+const C=[],O=[];
+for(const r in D)D[r].split('\n').forEach(l=>{const[i,n,k,p,f]=l.split('|'),[a,o]=p.split(',').map(Number);C.push({i,r,n:n.split(';'),k:k.split(';'),a:n.split(';').map(N),b:k.split(';').map(N),la:a,x:o,y:Y(a),f,s:0,e:String.fromCodePoint(...[...i].map(z=>127397+z.charCodeAt()))})});
+const TW={TD:'RO',RO:'TD',ID:'MC',MC:'ID'};
+let S={done:{},miss:{},best:0};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem('atlas')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('atlas',JSON.stringify(S))}catch(e){}};
+let m='X',pool=C,cur=null,sel=null,bad=null,last=null,glow=0,tries=0,turn=0,over=0,again=[];
+const dn=()=>S.done[m]||(S.done[m]=[]),isD=c=>dn().includes(c.i),left=()=>pool.filter(c=>!isD(c));
+const cv=$('map'),g=cv.getContext('2d');let W=360,H=320,d=1,k=1,cx=11,cy=-20,raf=0,kb=0;
+function dark(){const t=document.documentElement.dataset.mode;return t?t=='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+function T(){g.setTransform(d*k,0,0,d*k,d*(W/2-cx*k),d*(H/2-cy*k))}
+const small=c=>!c.p||c.s*k<7,sx=c=>(c.x-cx)*k+W/2,sy=c=>(c.y-cy)*k+H/2;
+function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint()})}
+function paint(){const q=dark(),P=q?{sea:'#14232e',land:'#55605a',oth:'#404743',ln:'#14232e',ok:'#3f9a4a',cur:'#EF9F27',bad:'#E24B4A',tx:'#fff'}:{sea:'#dcebf5',land:'#b9c0b4',oth:'#d2d6cf',ln:'#fff',ok:'#6fb552',cur:'#EF9F27',bad:'#E24B4A',tx:'#1a1a1a'};
+g.setTransform(1,0,0,1,0,0);g.fillStyle=P.sea;g.fillRect(0,0,cv.width,cv.height);T();g.lineWidth=.8/k;g.lineJoin='round';
+const nb=m=='B',col=c=>c==bad?P.bad:c==sel||c==cur&&(glow||m=='N'||m=='C')?P.cur:isD(c)?P.ok:P.land;
+O.forEach(p=>{g.fillStyle=g.strokeStyle=nb?P.land:P.oth;if(!nb)g.strokeStyle=P.ln;g.fill(p,'evenodd');g.stroke(p)});
+const A=C.map(c=>[c,col(c)]).sort((a,b)=>(a[1]!=P.land)-(b[1]!=P.land));
+A.forEach(([c,f])=>{if(!c.p)return;g.fillStyle=f;g.strokeStyle=nb&&f==P.land?f:P.ln;g.fill(c.p,'evenodd');g.stroke(c.p)});
+g.setTransform(d,0,0,d,0,0);
+A.forEach(([c,f])=>{if(!small(c)||nb&&f==P.land&&c.r!='OC'&&c.r!='CB'&&!ISL.includes(c.i))return;g.beginPath();g.arc(sx(c),sy(c),f==P.cur||f==P.bad?6:k<3?2.5:4.5,0,7);g.fillStyle=f;g.fill();g.strokeStyle=P.tx;g.lineWidth=.7;g.stroke()});
+g.font='500 12px system-ui';g.textAlign='center';g.fillStyle=P.tx;
+C.forEach(c=>{if((m=='X'||isD(c))&&(c.s*k>c.n[0].length*7||k>22)){const x=sx(c),y=sy(c);if(x>0&&x<W&&y>0&&y<H)g.fillText(c.n[0],x,y+(small(c)?-9:4))}});
+if(kb){g.strokeStyle=P.tx;g.lineWidth=1.5;g.beginPath();g.moveTo(W/2-9,H/2);g.lineTo(W/2+9,H/2);g.moveTo(W/2,H/2-9);g.lineTo(W/2,H/2+9);g.stroke()}}
+function clamp(){k=Math.min(90,Math.max(W/362,k));cx=Math.min(191,Math.max(-169,cx));cy=Math.min(75,Math.max(-112,cy));draw()}
+function fit(r){const v=V[r]||V.W,t=Y(v[3]),b=Y(v[2]);cx=(v[0]+v[1])/2;cy=(t+b)/2;k=Math.min(W/(v[1]-v[0]),H/(b-t));clamp()}
+function zoom(f,x=W/2,y=H/2){const wx=cx+(x-W/2)/k,wy=cy+(y-H/2)/k;k=Math.min(90,Math.max(W/362,k*f));cx=wx-(x-W/2)/k;cy=wy-(y-H/2)/k;clamp()}
+function size(){W=cv.clientWidth||360;H=cv.clientHeight||320;d=window.devicePixelRatio||1;cv.width=W*d;cv.height=H*d;clamp()}
+function hit(x,y){let b=null,bd=11;C.forEach(c=>{if(small(c)){const h=Math.hypot(sx(c)-x,sy(c)-y);if(h<bd){bd=h;b=c}}});if(b)return b;T();return C.find(c=>c.p&&g.isPointInPath(c.p,x*d,y*d,'evenodd'))}
+const inv=y=>(Math.atan(Math.exp(-y*R/1.25))-Math.PI/4)/.4/R;
+function dist(a,o,b,q){const h=Math.sin((b-a)*R/2)**2+Math.cos(a*R)*Math.cos(b*R)*Math.sin((q-o)*R/2)**2;return 12742*Math.asin(Math.sqrt(h))}
+const cd=(a,b)=>dist(a.la,a.x,b.la,b.x);
+function dir(a,o,b,q){const y=Math.sin((q-o)*R)*Math.cos(b*R),x=Math.cos(a*R)*Math.sin(b*R)-Math.sin(a*R)*Math.cos(b*R)*Math.cos((q-o)*R);return['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round((Math.atan2(y,x)/R+360)/45)%8]}
+function say(t,b){$('msg').textContent=t;$('msg').style.color=b?'var(--text-danger)':'var(--text-secondary)'}
+function fact(c){$('ft').textContent=c.e+' '+c.n[0]+' · '+c.k[0];$('fb').textContent=c.f}
+function miss(c,n){S.miss[c.i]=Math.max(0,(S.miss[c.i]||0)+n)}
+function label(){const n=pool.length-left().length,typ='NCF'.includes(m);$('score').textContent=m=='X'?'':n+' / '+pool.length+(m=='K'?' · best '+S.best:'');
+$('typ').hidden=!typ;$('help').hidden=m=='X'||m=='K';$('show').hidden=m=='B';$('flag').hidden=m!='F';$('flag').textContent=m=='F'&&cur?cur.e:'';
+$('reset').textContent=over?'Play again':'Restart';
+$('ask').textContent=m=='X'?'Tap any country to learn it':over?'Game over: '+n+' found':!pool.length?'No missed countries yet':!left().length?'All done here. Brilliant!':m=='N'?(cur?'Name the highlighted country':'Type any country, or tap one'):m=='C'?'Capital of '+cur.n[0]+'?':m=='F'?'Whose flag is this?':'Find '+cur.n[0];draw()}
+function next(){const L=left();cur=null;glow=tries=0;$('inp').value='';
+if(L.length&&m!='X'&&m!='N'){if(m=='B'&&last)cur=L.reduce((a,b)=>cd(b,last)<cd(a,last)?b:a);
+else{const due=again.find(a=>a.t<=turn),F=L.filter(c=>!again.some(a=>a.c==c));cur=due?due.c:F.length?F[Math.floor(Math.random()*F.length)]:again[0].c;again=again.filter(a=>a.c!=cur)}
+if(m=='C'&&$('area').value=='W')fit(cur.r)}
+save();label()}
+function win(c){const clean=!tries&&!glow;fact(c);bad=null;turn++;last=c;
+if(clean)miss(c,-1);else miss(c,1);
+if(clean||m!='M'){dn().push(c.i);say('Correct: '+(m=='C'?c.k[0]:c.n[0]))}else{again.push({c,t:turn+3});say('That\u2019s it. '+c.n[0]+' will come back soon so it sticks.')}
+if(m=='K')S.best=Math.max(S.best,dn().length);
+if(m=='N'&&cur!=c){$('inp').value='';save();label()}else next()}
+function start(){const a=$('area').value;pool=a=='W'?C:a=='Z'?C.filter(c=>S.miss[c.i]):C.filter(c=>c.r==a);sel=bad=last=null;over=0;again=[];if(m=='K')S.done.K=[];
+if(m=='B'){const x=dn().map(i=>C.find(c=>c.i==i)).filter(c=>pool.includes(c));last=x[x.length-1]||null}
+say({X:'Pinch or use the buttons to zoom.',M:'Miss one and it comes back a few turns later.',B:'Each new country is close to the last one you found. No skipping.',K:'One wrong country ends the game. Sea taps are safe.'}[m]||'');fit(a);next()}
+function near(c){return C.filter(o=>o!=c).sort((a,b)=>cd(a,c)-cd(b,c)).slice(0,3).map(o=>o.n[0]).join(', ')}
+function tap(x,y){const c=hit(x,y);if(!c)return;
+if(m=='X'){sel=c;fact(c);say('Closest countries: '+near(c));draw();return}
+if('NCF'.includes(m)){if(isD(c))fact(c);else if(m=='N'&&pool.includes(c)){cur=c;glow=tries=0;say('');label()}return}
+if(over||!cur)return;
+if(c==cur)return win(c);
+if(isD(c)){say('That\u2019s '+c.n[0]+', which you already found.');return}
+tries++;bad=c;
+if(m=='K'){over=1;glow=1;miss(cur,1);save();fact(cur);say('Boom! That was '+c.n[0]+'. '+cur.n[0]+' is in orange, near '+near(cur)+'.',1);cx=cur.x;cy=cur.y;k=Math.min(k,W/50);clamp();label();return}
+const a=inv(cy+(y-H/2)/k),o=cx+(x-W/2)/k;let t='That\u2019s '+c.n[0]+'. '+cur.n[0]+' is about '+Math.max(100,Math.round(cd({la:a,x:o},cur)/100)*100).toLocaleString()+' km '+dir(a,o,cur.la,cur.x)+'.';
+if(tries>=(m=='B'?6:3)){glow=1;t+=' It\u2019s now in orange: tap it.'}else if(tries>=3)t+=' It\u2019s near '+near(cur)+'.';
+say(t,1);draw()}
+function check(en){const t=N($('inp').value);if(!en)say('');if(!t){if(en)say('Type an answer first',1);return}
+if(m=='N'){const c=C.find(c=>c.a.includes(t));if(c&&isD(c)){if(en)say('You already found '+c.n[0]);return}
+if(c&&!pool.includes(c)){if(en)say(c.n[0]+' is outside this area',1);return}
+if(c&&(en||!left().some(o=>o!=c&&o.a.some(a=>a.startsWith(t))))){if(c!=cur)tries=glow=0;return win(c)}}
+else if(cur&&((m=='C'?cur.b:cur.a).includes(t)||m=='F'&&TW[cur.i]&&C.find(c=>c.i==TW[cur.i]).a.includes(t)))return win(cur);
+if(en)say(cur||m=='N'?'Not quite, try again':'Nothing left here',1)}
+$('inp').oninput=()=>check(0);$('inp').onkeydown=e=>{if(e.key=='Enter')check(1)};$('go').onclick=()=>check(1);
+$('hint').onclick=()=>{if(!cur){if(m=='N'&&left().length)say('Tap an unnamed country on the map first',1);return}
+if(m=='M'||m=='B'){if(m=='M')fit(cur.r);say('It\u2019s near '+near(cur)+'.');return}
+if(m=='F')fit(cur.r);const w=m=='C'?cur.k[0]:cur.n[0];say('Starts with "'+w.slice(0,m!='C'&&w.startsWith('Saint')?7:1)+'", '+w.replace(/[^\p{L}]/gu,'').length+' letters'+(m=='F'?', in the area shown':''))};
+$('show').onclick=()=>{if(!cur){say(left().length?'Tap a country on the map first':'Nothing left here',1);return}
+if(m=='M'){glow=1;fit(cur.r);say('It\u2019s in orange. Tap it to carry on.');return}
+const c=cur;fact(c);miss(c,1);turn++;if(m!='N')again.push({c,t:turn+3});next();say('Answer: '+(m=='C'?c.k[0]:c.n[0])+'. It will come back later.')};
+$('mode').onchange=e=>{m=e.target.value;start()};$('area').onchange=start;
+$('reset').onclick=()=>{S.done[m]=dn().filter(i=>!pool.some(c=>c.i==i));start()};
+$('zi').onclick=()=>zoom(1.7);$('zo').onclick=()=>zoom(1/1.7);$('zr').onclick=()=>fit($('area').value);
+const pt=new Map;let mv=0,ds=[0,0];
+const xy=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+cv.onpointerdown=e=>{kb=0;if(!pt.size){mv=0;ds=xy(e)}pt.set(e.pointerId,xy(e));if(pt.size>1)mv=1;try{cv.setPointerCapture(e.pointerId)}catch(_){}};
+cv.onpointermove=e=>{if(!pt.has(e.pointerId))return;const o=pt.get(e.pointerId),n=xy(e);
+if(pt.size==1){if(!mv&&Math.hypot(n[0]-ds[0],n[1]-ds[1])<8)return;mv=1;cx-=(n[0]-o[0])/k;cy-=(n[1]-o[1])/k;clamp()}
+else{const z=[...pt].find(p=>p[0]!=e.pointerId)[1],a=Math.hypot(o[0]-z[0],o[1]-z[1]),b=Math.hypot(n[0]-z[0],n[1]-z[1]);cx-=(n[0]-o[0])/2/k;cy-=(n[1]-o[1])/2/k;if(a>5)zoom(b/a,(n[0]+z[0])/2,(n[1]+z[1])/2)}
+pt.set(e.pointerId,n)};
+cv.onpointerup=e=>{if(!pt.delete(e.pointerId))return;if(!mv&&!pt.size)tap(...xy(e))};cv.onpointercancel=e=>{pt.delete(e.pointerId);mv=1};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.002),...xy(e))},{passive:false});
+cv.onkeydown=e=>{const s=40/k,a={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(!a&&!'+=-'.includes(e.key)&&e.key!='Enter')return;e.preventDefault();kb=1;if(a){cx+=a[0];cy+=a[1];clamp()}else if(e.key=='Enter')tap(W/2,H/2);else zoom(e.key=='-'?1/1.5:1.5)};
+cv.onblur=()=>{kb=0;draw()};window.addEventListener('resize',size);
+$('copy').onclick=async()=>{const s=$('src');s.value=PAGE;try{await navigator.clipboard.writeText(PAGE);say('Game code copied.')}catch(_){s.hidden=false;s.focus();s.select();s.setSelectionRange(0,PAGE.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}say(ok?'Game code copied.':'Select all the text in the box at the bottom, then copy it.')}};
+function build(t){const s=t.transform.scale,o=t.transform.translate;
+const arcs=t.arcs.map(a=>{let x=0,y=0;const p=a.map(q=>{x+=q[0];y+=q[1];return[x*s[0]+o[0],y*s[1]+o[1]]});let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;p.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+const e=Math.min(.05,Math.max(x1-x0,y1-y0)/40);let l=p[0];return p.filter((q,i)=>{if(!i||i==p.length-1||Math.hypot(q[0]-l[0],q[1]-l[1])>=e){l=q;return true}return false})});
+t.objects.countries.geometries.forEach(f=>{if(!f.arcs||f.properties.name=='Antarctica')return;const P=new Path2D;let big=0;
+(f.type=='Polygon'?[f.arcs]:f.arcs).forEach(pg=>pg.forEach(ring=>{const r=[];ring.forEach(i=>{const a=i<0?arcs[~i].slice().reverse():arcs[i];a.forEach((q,j)=>{if(j||!r.length)r.push([q[0],q[1]])})});
+for(let i=1;!globalThis.__loopMustEnd?.(3) && ((i<r.length) || globalThis.__loopFinished?.(3));i++){while(!globalThis.__loopMustEnd?.(2) && ((r[i][0]-r[i-1][0]>180) || globalThis.__loopFinished?.(2)))r[i][0]-=360;while(!globalThis.__loopMustEnd?.(1) && ((r[i][0]-r[i-1][0]<-180) || globalThis.__loopFinished?.(1)))r[i][0]+=360}
+let a=1e9,b=-1e9,c=1e9,e=-1e9;r.forEach(q=>{q[1]=Y(q[1]);a=Math.min(a,q[0]);b=Math.max(b,q[0]);c=Math.min(c,q[1]);e=Math.max(e,q[1])});const sh=b<-168?360:0;
+big=Math.max(big,Math.min(b-a,(e-c)*2));r.forEach((q,i)=>i?P.lineTo(q[0]+sh,q[1]):P.moveTo(q[0]+sh,q[1]));P.closePath()}));
+const n=N(f.properties.name),c=C.find(c=>c.a.includes(n));if(!c)O.push(P);else{if(c.p)c.p.addPath(P);else c.p=P;c.s=Math.max(c.s,big)}})}
+async function load(){let t=null;try{t=localStorage.getItem('atlas50')}catch(e){}
+if(!t)for(const h of['https://cdn.jsdelivr.net/npm/','https://unpkg.com/'])try{const r=await fetch(h+'world-atlas@2/countries-50m.json');if(r.ok){t=await r.text();break}}catch(e){}
+try{build(JSON.parse(t));try{localStorage.setItem('atlas50',t)}catch(e){}draw()}catch(e){say('Borders could not load, so countries show as dots. Check your connection and reopen.',1)}}
+size();start();load();
+</script></body></html>
